@@ -113,8 +113,10 @@ precision mediump float;
 #endif
 varying vec3 vN;varying vec3 vL;varying vec3 vW;uniform vec3 uCol;uniform vec3 uEm;uniform float uA;uniform float uFlat;uniform vec3 uSz;uniform float uDash;uniform float uLen;uniform float uPh;
     void main(){vec3 n=normalize(vN);float b=1.;
-      if(uFlat<.5){vec3 q=n*n;b=q.z*(n.z>0.?.92:.6)+q.x*(n.x>0.?.8:.72)+q.y*(n.y<0.?1.14:.5);}
-      vec3 c=uCol*b;
+      float sp=0.;
+      if(uFlat<.5){vec3 L=normalize(vec3(.35,-.8,.5));float dif=max(dot(n,L),0.);float sky=.5-.5*n.y;
+        b=mix(.48,.72,sky)+.46*dif;sp=pow(max(dot(n,normalize(L+vec3(0.,-.25,1.))),0.),26.)*.2;}
+      vec3 c=uCol*b+vec3(sp);
       if(uSz.x>0.){vec3 pa=abs(vL);vec3 s=uSz;float e=1e9;
         /* borda de 1px nas faces da caixa */
         vec3 ln=abs(vL*2.);if(ln.x>.999)e=min(min((.5-pa.y)*s.y,(.5-pa.z)*s.z),e);else if(ln.y>.999)e=min(min((.5-pa.x)*s.x,(.5-pa.z)*s.z),e);else e=min(min((.5-pa.x)*s.x,(.5-pa.y)*s.y),e);
@@ -122,11 +124,12 @@ varying vec3 vN;varying vec3 vL;varying vec3 vW;uniform vec3 uCol;uniform vec3 u
       float a=uA;
       if(uDash!=0.){float x=vL.y*uLen+uLen*.5;float p=fract((x+uDash*uPh)/14.);if(p>.5714)discard;}
       gl_FragColor=vec4((c+uEm)*a,a);}`;
-  const GVS=`attribute vec3 aP;attribute vec3 aN;uniform mat4 uVP;uniform mat4 uM;varying vec2 vXZ;
-    void main(){vXZ=aP.xz*2600.;gl_Position=uVP*(uM*vec4(aP,1.));}`;
-  const GFS=`precision highp float;varying vec2 vXZ;uniform vec2 uOff;
+  const GVS=`attribute vec3 aP;attribute vec3 aN;uniform mat4 uVP;uniform mat4 uM;varying vec2 vXZ;varying vec2 vWp;
+    void main(){vXZ=aP.xz*2600.;vec4 w=uM*vec4(aP,1.);vWp=w.xz;gl_Position=uVP*w;}`;
+  const GFS=`precision highp float;varying vec2 vXZ;varying vec2 vWp;uniform vec2 uOff;
     void main(){vec2 g=mod(vXZ+uOff,60.);float l=(g.x<1.2||g.y<1.2)?1.:0.;float r=length(vXZ)/1838.;float m=1.-smoothstep(.08,.62,r);float a=l*.18*.55*m;
-      gl_FragColor=vec4(vec3(.31,.82,.77)*a,a);}`;
+      vec2 q=max(abs(vWp)-vec2(165.,70.),0.);float sh=.6*(1.-smoothstep(0.,75.,length(q)));
+      gl_FragColor=vec4(vec3(.31,.82,.77)*a,a+sh*(1.-a));}`;
   function prog(vs,fs){const mk=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o};
     const p=gl.createProgram();gl.attachShader(p,mk(gl.VERTEX_SHADER,vs));gl.attachShader(p,mk(gl.FRAGMENT_SHADER,fs));gl.bindAttribLocation(p,0,'aP');gl.bindAttribLocation(p,1,'aN');gl.linkProgram(p);
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))console.error(gl.getProgramInfoLog(p));
@@ -239,7 +242,20 @@ varying vec3 vN;varying vec3 vL;varying vec3 vW;uniform vec3 uCol;uniform vec3 u
       const k=Pd/wc,sx=(cx/wc*.5+.5)*W,sy=(.5-cy/wc*.5)*H,s=zoom*zs*k;
       if(!p.vis){p.el.style.display='';p.vis=true;p.x=-1}
       if(Math.abs(sx-p.x)>.2||Math.abs(sy-p.y)>.2||Math.abs(s-p.s)>.002){p.x=sx;p.y=sy;p.s=s;
-        p.el.style.transform=`translate(${sx.toFixed(1)}px,${(sy-p.dy*s).toFixed(1)}px) scale(${s.toFixed(3)}) translate(-50%,-100%)`}}}
+        p.el.style.transform=`translate(${sx.toFixed(1)}px,${(sy-p.dy*s).toFixed(1)}px) scale(${s.toFixed(3)}) translate(-50%,-100%)`}
+      p.depth=wc}
+    declutter()}
+  /* quando dois rótulos se sobrepõem, fica o da peça selecionada/em falha e depois o mais próximo da câmera */
+  function declutter(){
+    const list=PINS.filter(p=>p.vis);
+    for(const p of list){p.pri=0;for(let n=p.n;n;n=n.p)if(n.cls.has('flt')||n.cls.has('sel'))p.pri=1}
+    list.sort((a,b)=>b.pri-a.pri||a.depth-b.depth);
+    const used=[];
+    for(const p of list){
+      const w=(p.el.textContent.length*6+12)*p.s,h=17*p.s,x=p.x-w/2,y=p.y-p.dy*p.s-h;
+      const hit=!p.pri&&used.some(r=>x<r[0]+r[2]&&x+w>r[0]&&y<r[1]+r[3]&&y+h>r[1]);
+      if(!hit)used.push([x,y,w,h]);
+      if(p.hit!==hit){p.hit=hit;p.el.style.visibility=hit?'hidden':''}}}
   /* ---------- seleção por raio ---------- */
   function rayLocal(o,d,Mi){const a=[Mi[0]*o[0]+Mi[4]*o[1]+Mi[8]*o[2]+Mi[12],Mi[1]*o[0]+Mi[5]*o[1]+Mi[9]*o[2]+Mi[13],Mi[2]*o[0]+Mi[6]*o[1]+Mi[10]*o[2]+Mi[14]];
     const b=[Mi[0]*d[0]+Mi[4]*d[1]+Mi[8]*d[2],Mi[1]*d[0]+Mi[5]*d[1]+Mi[9]*d[2],Mi[2]*d[0]+Mi[6]*d[1]+Mi[10]*d[2]];return[a,b]}
@@ -469,6 +485,7 @@ function wheel(parent,R,W){const sp=gn(parent);
   cyl(sp,R,W,'#1b2023','z',{n:16});                                    /* banda de rodagem */
   cyl(sp,R-3,W+1,'#3a454c','z',{n:20});cyl(sp,(R-3)*.23,W+1.8,'#8fa2ad','z',{n:12});   /* disco e cubo */
   box(sp,R*1.4,5,W+2.4,'#ffd43b');                                     /* marca amarela */
+  for(let i=0;i<14;i++){const a=(i+.5)*Math.PI*2/14,t=box(sp,3,6,W-3,'#101416',{at:[Math.cos(a)*(R-.6),Math.sin(a)*(R-.6),0]});t.style.transform+=` rotateZ(${-a/D}deg)`}
   for(const z of [W/2+1,-W/2-1]){const sg=z>0?1:-1;
     cyl(sp,7,5,'#8a969d','z',{at:[0,0,sg*(W/2+3)],n:8});                               /* porca castelo */
     box(sp,2,2,8,'#ffd43b',{at:[0,0,sg*(W/2+4)]});                                    /* contrapino */
@@ -558,6 +575,20 @@ reg('PATOLA',{layer:'mec',name:'Patolas de proteção contra buracos',code:'PATO
 n=comp('H5','ele',172,40,-12,{name:'Alarme multifunção',code:'H5',desc:'Soa na descida, em inclinação e em falhas. Ligado ao pino B9 do ECM.',specs:[['Pino do ECM','B9']]});box(n,16,12,16,'#c27c2f');
 n=comp('FB','ele',-180,80,0,{name:'Sinalizadores pisca-pisca (opcional)',code:'FB',desc:'Luzes de advertência no chassi, comandadas pelo pino A1 do ECM.',specs:[['Pino do ECM','A1']]});box(n,12,12,12,'#ff9f1c',{at:[0,0,40]});box(n,12,12,12,'#ff9f1c',{at:[0,0,-40]});
 const platFx={ext:null,extR:null,gate:null,e:0,g:0,eT:0,gT:0};
+/* ---------- válvula de alívio e plataforma extensível motorizada (PED) ---------- */
+n=comp('RELIEF','hyd',86,36,66,{name:'Válvula de alívio do distribuidor',code:'ALÍVIO',pdy:12,desc:'Limita a pressão máxima do sistema: quando o limite é atingido, desvia o óleo de volta ao tanque. Fica no distribuidor de funções (item AB). Não regule sem um manômetro instalado na porta de diagnóstico.',
+  specs:[['Ajuste no GS-3246 E-Drive','200 bar (2900 psi)'],['Item AB, esquema hidráulico','255 bar máx.'],['Torque','27 Nm (20 ft-lbs)'],['Códigos E-Drive','H102, H103, H104']]});
+cyl(n,7,7,'#c9a227','z',{n:6,at:[0,0,-2]});cyl(n,4.5,9,'#b9c4ca','z',{at:[0,0,5]});cyl(n,6,3,'#d63f2e','z',{n:6,at:[0,0,8]});cyl(n,1.8,5,'#e8eef1','z',{n:8,at:[0,0,11]});
+const pedV=comp('PED_VALVE','hyd',0,0,0,{cls:'oup',name:'Válvulas da plataforma extensível (PED, opcional)',code:'PED',pdy:6,desc:'Bloco com as válvulas solenoides que habilitam, estendem e retraem a extensão motorizada da plataforma. Fica sob o piso.',
+  specs:[['Bobinas','Habilitação, extensão e retração'],['Códigos E-Drive','H106 a H111, H114 e H115']]});
+box(pedV,40,13,12,'#4c7a48');for(const x of [-13,0,13]){box(pedV,9,10,9,'#2d2d2d',{at:[x,-11,0]});box(pedV,11,2.5,11,'#ffd43b',{at:[x,-17,0]})}
+const pedC=comp('PED_CYL','hyd',0,0,0,{cls:'oup',name:'Cilindro da plataforma extensível (PED, opcional)',code:'CIL PED',pdy:6,desc:'Empurra e recolhe a extensão do piso. Use o botão "Extensão do piso" para ver o movimento.',
+  specs:[['Curso no simulador','0,91 m'],['Comando','Válvulas PED']]});
+cyl(pedC,7,150,'#7d8f9a','x',{at:[-15,0,0]});cyl(pedC,8.5,6,'#4a5a64','x',{at:[-90,0,0]});cyl(pedC,8.5,6,'#4a5a64','x',{at:[60,0,0]});
+const pedRod=gn(pedC);cyl(pedRod,3.5,165,'#e3eaee','x',{at:[-2.5,0,0]});box(pedRod,8,12,10,'#c9a227',{at:[82,3,0]});
+const pedL=comp('PED_LS','ele',0,0,0,{cls:'oup',name:'Chave limite da extensão da plataforma',code:'LS PED',pdy:6,desc:'Informa ao controlador a posição da extensão do piso. Uma falha neste circuito inibe as funções da máquina.',
+  specs:[['Códigos E-Drive','F072 e F073']]});
+box(pedL,14,10,9,'#2f9e44');cyl(pedL,3,4,'#d0d0d0','z',{at:[0,8,0],n:8});
 /* tesoura */
 const arms=[];
 const MAXN=5;   /* constrói 5 níveis; o modelo escolhe quantos aparecem */
@@ -630,6 +661,8 @@ H('h_brk','c',[[88,30,22],[88,31,-16],[-140,31,-16],[-140,34,-14]],['MANIFOLD','
 H('h_brkL','c',[[-140,40,10],[-140,40,44],[-150,32,44]],['BRK_MAN','BRK_L']);
 H('h_brkR','c',[[-148,40,-12],[-148,40,-44],[-152,32,-44]],['BRK_MAN','BRK_R']);
 H('h_acc','p',[[135,36,48],[146,36,48],[156,40,50]],['MANIFOLD','ACC']);
+H('h_ped','p',()=>{const t=platTop(),x=pt_x();return [[118,48,58],[118,t-34,92],[x-105,t-24,92],[x-105,t-14,88]]},['MANIFOLD','PED_VALVE'],'oup');
+H('h_pedC','p',()=>{const t=platTop(),x=pt_x();return [[x-105,t-16,80],[x-105,t-20,40],[x-88,t-15,24]]},['PED_VALVE','PED_CYL'],'oup');
 /* ---------- fios ---------- */
 const E=(id,t,pts,c,k)=>line(id,t,pts,'ele',c,k);
 E('e_bat','pos',[[-145,54,-45],[-145,60,-45],[-124,60,-45],[-124,54,-45],[-113,54,-45],[-113,60,-45],[-82,60,-45],[-82,54,-45],[-71,54,-45],[-71,60,-45],[-40,60,-45],[-40,54,-45],[-29,54,-45],[-29,60,-45],[-8,60,-45],[-8,54,-45]],['B5']);
@@ -646,6 +679,8 @@ for(const k in coils){const c=coils[k];E('e_'+k,'sig',[[100,66,52],[c[0],66,c[1]
 E('e_Y7','sig',[[100,66,52],[100,66,10],[-110,68,10],[-110,86,6]],['U5','Y7']);
 E('e_Y9','sig',()=>{const a=upAnchor();return [[-110,86,6],[-100,100,10],[a[0],a[1]+14,8]]},['Y7','Y9'],'oup');
 E('e_cab','dat',()=>{const pt=platTop();return [[35,50,98],[35,40,104],[-176,40,104],[-176,pt-6,96],[pt_x()-170,pt+8,90],[pt_x()+120,pt+30,40],[pt_x()+148,pt+102,8]]},['U5','U3']);
+E('e_ped','sig',()=>{const t=platTop(),x=pt_x();return [[35,52,98],[35,46,104],[-166,46,104],[-166,t-22,96],[x-92,t-22,92],[x-92,t-14,86]]},['U5','PED_VALVE'],'oup');
+E('e_pedLS','sig',()=>{const t=platTop(),x=pt_x();return [[x-92,t-6,92],[x+118,t-6,92],[x+118,t-9,88]]},['PED_VALVE','PED_LS'],'oup');
 E('e_S7','sig',[[-20,30,8],[-20,30,78],[20,40,86],[35,44,86]],['S7','U5']);
 E('e_LS6','sig',[[-130,73,-45],[-130,66,-30],[-60,66,60],[20,60,80],[35,52,86]],['LS6','U5']);
 E('e_LS7','sig',[[-50,22,0],[-50,28,40],[-20,40,78],[28,46,86]],['LS7','U5']);
@@ -714,7 +749,10 @@ function scissor(){
   for(const t of xtubes){const yc=GEO.y0+(t.i+.5)*g.Ls;t.nd.style.transform=`translate3d(${g.cx}px,${-yc}px,0)`}
   {const yc=GEO.y0+.5*g.Ls;safeArm.style.transform=`translate3d(${g.cx+GEO.Ln*.15*g.c}px,${-(yc+GEO.Ln*.15*g.s*0)}px,${-45}px) rotateZ(${g.th}rad)`}
   plat.style.transform=`translate3d(${g.cx}px,${-(GEO.y0+GEO.n*g.Ls)}px,0)`;
-  REG.PLATAFORMA.pos=[g.cx,GEO.y0+GEO.n*g.Ls+90,0];REG.TESOURA.pos=[g.cx,GEO.y0+g.Ls*2,0];
+  REG.PLATAFORMA.pos=[g.cx,GEO.y0+GEO.n*g.Ls+90,0];
+  {const top=GEO.y0+GEO.n*g.Ls,put=(nd,id,x,y,z)=>{nd.style.transform=`translate3d(${g.cx+x}px,${-(top+y)}px,${z}px)`;REG[id].pos=[g.cx+x,top+y,z]};
+    put(pedV,'PED_VALVE',-105,-12,84);put(pedC,'PED_CYL',0,-13,22);put(pedL,'PED_LS',118,-9,86);
+    REG.U3.pos=[g.cx+148,top+118,0];REG.JC1.pos=[g.cx+148,top+135,0];}REG.TESOURA.pos=[g.cx,GEO.y0+g.Ls*2,0];
   /* cilindro principal */
   const f=.42,P=[GEO.x0+f*g.Lc,GEO.y0+f*g.Ls,0],B=LIFT.B,m=[lerp(B[0],P[0],.55),lerp(B[1],P[1],.55),0];
   barTf(lb,B,m);barTf(lr,m,P);liftTube.style.transform=`translate3d(${P[0]}px,${-P[1]}px,0)`;
@@ -723,7 +761,7 @@ function scissor(){
   const a=upAnchor(),b=upAnchor2(),m2=[lerp(a[0],b[0],.55),lerp(a[1],b[1],.55),0];
   barTf(ub,a,m2);barTf(ur,m2,b);upT1.style.transform=`translate3d(${a[0]}px,${-a[1]}px,0)`;upT2.style.transform=`translate3d(${b[0]}px,${-b[1]}px,0)`;
   Y9n.style.transform=`translate3d(${(a[0]+m2[0])/2}px,${-(a[1]+16)}px,0)`;REG.Y9.pos=[(a[0]+m2[0])/2,a[1]+16,0];REG.UP_CYL.pos=[(a[0]+b[0])/2,a[1],0];
-  for(const id of ['h_upper','e_Y9','e_cab'])upd(LN[id]);
+  for(const id of ['h_upper','e_Y9','e_cab','h_ped','h_pedC','e_ped','e_pedLS'])upd(LN[id]);
   /* patolas */
   guard.forEach(gd=>gd.arm.style.transform=`rotateZ(${gd.dir*S.u*38}deg)`);
 }
@@ -798,7 +836,7 @@ const FOUT=[
  ['CAL','Todas as lâmpadas ficam vermelhas na partida inicial e o alarme soa (sem dados de calibragem).','Sensor de nível e transdutores de pressão dos estabilizadores não estão calibrados.','Calibre o sensor de nível dos estabilizadores e os transdutores de pressão dos estabilizadores.','S8',null,{allred:1}],
  ['NL','Após o nivelamento automático, todas as lâmpadas ficam vermelhas e o alarme soa (falha de estabilizador desnivelado).','A máquina está desnivelada OU nenhum estabilizador está em contato com o solo.','Reposicione a máquina OU acione novamente os estabilizadores.','S8',null,{allred:1}]];
 FOUT.forEach(f=>FB[f[0]]=f);
-/* ===== 08b · E-DRIVE · códigos padrão do manual (H, P, U, F, C). Ainda sem peça vinculada (comp = null). ===== */
+/* ===== 08b · E-DRIVE · códigos padrão do manual (H, P, U, F, C). A peça de cada código é definida em EDRIVE_PART_MAP. ===== */
 const EDRIVE_MODEL=['3246','3232'];
 const ED=(c,lcd,desc,causes,mode)=>[c,`[${lcd}] ${desc}`,causes,`Modo de falha: ${mode}. Verifique as causas e consulte o manual de serviço.`,null,null];
 const EDRIVE=[
@@ -971,13 +1009,13 @@ ED('C081','MOTOR INTERLOCK FAULT','Durante uma frenagem por intertravamento, a v
 ED('C082','SYSTEMFAULT OHL:NoCal','Limite de altura externa (outdoor) não calibrado.','Altura externa (OHL) não calibrada.','todas as funções inibidas, exceto descida da plataforma'),
 ED('C083','DCON ECM SETUP INVALID','Parâmetro não modificado com sucesso pelo GCON.','Parâmetro não modificado com sucesso pelo GCON.','todas as funções de tração e direção inibidas'),
 ];
-const EDRIVE_PART_MAP={'Y8':'H001 H002 H003','Y7':'H009 H078','Y6':'H013 H014 H015','Y5':'H019 H020 H021','Y3':'H027 H081','Y4':'H030 H080','Y1':'H033 H079','BRK_MAN':'H043 H045 P039 P040 P053','Y40':'H049 H050 H051','Y39':'H052 H053 H054','Y35':'H057 H074','Y33':'H060 H075','Y36':'H063 H076','Y34':'H066 H077','U6':'H067 H069 H070 H072 P028 P029 P030 P054 C055 C056 C058 C059 C061 C063 C064 C079 C080 C081 C083 F081','MANIFOLD':'H102 H103 H104','PLATAFORMA':'H106 H107 H108 H109 H110 H111 H114 H115 F072 F073','BRK_R':'F086 P070 P072','BRK_L':'F088 P071 P073','DRV_L':'F083 F085 F087 P056 P057 P060','DRV_R':'F082 F084 P026 P059','M5':'P023 P025','B5':'P037','H5':'P004 P005 P006 P007 P009','CB2':'P001 P003','U5':'P061 C001 C004 C005 C006 C007 C009 C010 C023 C025 C028','U3':'P013 P015 P018 P019 C021 C053 U014 U015 U016 U017 U018 U019 U020 U021 U022 U023 U037 U038 U039 U040 U042 U043 U045 U046','JC1':'U033 U034 U035','GRD_BOX':'U001 U002 U003 U004 U005 U006 U007 U041','KS1':'U036','S8':'F012 F013 F014 F015 F129','S7':'F007','LS6':'F003','LS5A':'F001 C082','LS7':'F005','LIFT_CYL':'F008 F009 F010 F011 F034 F035 F036','PT1':'F016 F017','PT2':'F018 F019','PT3':'F022 F023','PT4':'F020 F021','U42':'C029'};
+const EDRIVE_PART_MAP={'Y8':'H001 H002 H003','Y7':'H009 H078','Y6':'H013 H014 H015','Y5':'H019 H020 H021','Y3':'H027 H081','Y4':'H030 H080','Y1':'H033 H079','BRK_MAN':'H043 H045 P039 P040 P053','Y40':'H049 H050 H051','Y39':'H052 H053 H054','Y35':'H057 H074','Y33':'H060 H075','Y36':'H063 H076','Y34':'H066 H077','U6':'H067 H069 H070 H072 P028 P029 P030 P054 C055 C056 C058 C059 C061 C063 C064 C079 C080 C081 C083 F081','RELIEF':'H102 H103 H104','PED_VALVE':'H106 H107 H108 H109 H110 H111 H114 H115','PED_LS':'F072 F073','BRK_R':'F086 P070 P072','BRK_L':'F088 P071 P073','DRV_L':'F083 F085 F087 P056 P057 P060','DRV_R':'F082 F084 P026 P059','M5':'P023 P025','B5':'P037','H5':'P004 P005 P006 P007 P009','CB2':'P001 P003','U5':'P061 C001 C004 C005 C006 C007 C009 C010 C023 C025 C028','U3':'P013 P015 P018 P019 C021 C053 U014 U015 U016 U017 U018 U019 U020 U021 U022 U023 U037 U038 U039 U040 U042 U043 U045 U046','JC1':'U033 U034 U035','GRD_BOX':'U001 U002 U003 U004 U005 U006 U007 U041','KS1':'U036','S8':'F012 F013 F014 F015 F129','S7':'F007','LS6':'F003','LS5A':'F001 C082','LS7':'F005','LIFT_CYL':'F008 F009 F010 F011 F034 F035 F036','PT1':'F016 F017','PT2':'F018 F019','PT3':'F022 F023','PT4':'F020 F021','U42':'C029'};
 EDRIVE.forEach(f=>{for(const [part,codes] of Object.entries(EDRIVE_PART_MAP)) if(codes.split(' ').includes(f[0])) f[4]=part;});
 EDRIVE.forEach(f=>FB[f[0]]=f);
 function buildFaults(){
   const base=FAULTS.filter(f=>!(S.model==='3232'&&f[0]==='54'));
   const item=f=>`<div class="fl-item" role="listitem" data-c="${f[0]}"><button class="fl-h" aria-pressed="false" aria-expanded="false" aria-controls="fd-${f[0]}"><span class="cd">${f[0]}</span><span>${f[1]}</span></button><div class="dt" id="fd-${f[0]}" role="region" aria-label="Detalhes do código ${f[0]}"><b>Causa provável:</b> ${f[2]}<br><b>Solução:</b> ${f[3]}<br>${f[4]?`<button class="chip" data-go="${f[4]}" style="margin-top:8px">Ver peça: ${REG[f[4]].code}</button>`:''}</div></div>`;
-  $('#faults').innerHTML=base.map(item).join('')+(S.model==='3232'?`<h4>Estabilizadores: padrões do teclado</h4><p class="note">Nestes casos o código aparece como lâmpadas piscando no teclado (U36). Ligue a chave em Plataforma para ver.</p>`+FOUT.map(item).join(''):'')+(EDRIVE_MODEL.includes(S.model)?`<h4>E-Drive: códigos do manual</h4><p class="note">Códigos padrão do controlador E-Drive. Ainda não estão ligados às peças do modelo 3D.</p>`+EDRIVE.map(item).join(''):'');
+  $('#faults').innerHTML=base.map(item).join('')+(S.model==='3232'?`<h4>Estabilizadores: padrões do teclado</h4><p class="note">Nestes casos o código aparece como lâmpadas piscando no teclado (U36). Ligue a chave em Plataforma para ver.</p>`+FOUT.map(item).join(''):'')+(EDRIVE_MODEL.includes(S.model)?`<h4>E-Drive: códigos do manual</h4><p class="note">Códigos padrão do controlador E-Drive. Toque num código para destacar a peça no modelo 3D.</p>`+EDRIVE.map(item).join(''):'');
   $$('.fl-item > .fl-h').forEach(b=>b.onclick=()=>setFault(b.parentNode.dataset.c));
   $$('.fl-item [data-go]').forEach(b=>b.onclick=()=>select(b.dataset.go,true))}
 
@@ -1363,7 +1401,7 @@ document.addEventListener('visibilitychange',()=>{t0=performance.now()});
 function platAnim(dt){const f=platFx,k=1-Math.exp(-dt*3.5);let ch=false;
   if(f.e!==f.eT){f.e=Math.abs(f.eT-f.e)<.002?f.eT:f.e+(f.eT-f.e)*k;ch=true}
   if(f.g!==f.gT){f.g=Math.abs(f.gT-f.g)<.002?f.gT:f.g+(f.gT-f.g)*k;ch=true}
-  if(ch||!f._i){f._i=1;setTf(f.ext,`translate3d(${(f.e*134).toFixed(1)}px,0,0)`);setTf(f.extR,`translate3d(0,-8px,0) scale3d(1,${Math.max(.001,f.e).toFixed(3)},1)`);setTf(f.gate,`translate3d(-166px,-8px,-83px) rotateY(${(-105*f.g).toFixed(1)}deg)`)}}
+  if(ch||!f._i){f._i=1;setTf(f.ext,`translate3d(${(f.e*134).toFixed(1)}px,0,0)`);setTf(f.extR,`translate3d(0,-8px,0) scale3d(1,${Math.max(.001,f.e).toFixed(3)},1)`);setTf(pedRod,`translate3d(${(f.e*134).toFixed(1)}px,0,0)`);setTf(f.gate,`translate3d(-166px,-8px,-83px) rotateY(${(-105*f.g).toFixed(1)}deg)`)}}
 function loop(t){
   const dt=Math.min(.1,(t-t0)/1000);t0=t;
   step(dt);platAnim(dt);
