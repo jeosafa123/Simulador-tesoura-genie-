@@ -577,17 +577,17 @@ n=comp('FB','ele',-180,80,0,{name:'Sinalizadores pisca-pisca (opcional)',code:'F
 const platFx={ext:null,extR:null,gate:null,e:0,g:0,eT:0,gT:0};
 /* ---------- válvula de alívio e plataforma extensível motorizada (PED) ---------- */
 n=comp('RELIEF','hyd',86,36,66,{name:'Válvula de alívio do distribuidor',code:'ALÍVIO',pdy:12,desc:'Limita a pressão máxima do sistema: quando o limite é atingido, desvia o óleo de volta ao tanque. Fica no distribuidor de funções (item AB). Não regule sem um manômetro instalado na porta de diagnóstico.',
-  specs:[['Ajuste no GS-3246 E-Drive','200 bar (2900 psi)'],['Item AB, esquema hidráulico','255 bar máx.'],['Torque','27 Nm (20 ft-lbs)'],['Códigos E-Drive','H102, H103, H104']]});
+  specs:[['Ajuste no GS-3246 E-Drive','200 bar (2900 psi)'],['Item AB, esquema hidráulico','255 bar máx.'],['Torque','27 Nm (20 ft-lbs)'],['Códigos H102 a H104','No manual de reparos, só GS-4047']]});
 cyl(n,7,7,'#c9a227','z',{n:6,at:[0,0,-2]});cyl(n,4.5,9,'#b9c4ca','z',{at:[0,0,5]});cyl(n,6,3,'#d63f2e','z',{n:6,at:[0,0,8]});cyl(n,1.8,5,'#e8eef1','z',{n:8,at:[0,0,11]});
 const pedV=comp('PED_VALVE','hyd',0,0,0,{cls:'oup',name:'Válvulas da plataforma extensível (PED, opcional)',code:'PED',pdy:6,desc:'Bloco com as válvulas solenoides que habilitam, estendem e retraem a extensão motorizada da plataforma. Fica sob o piso.',
-  specs:[['Bobinas','Habilitação, extensão e retração'],['Códigos E-Drive','H106 a H111, H114 e H115']]});
+  specs:[['Bobinas','Habilitação, extensão e retração'],['Códigos H106 a H115','No manual de reparos, só GS-2646AV']]});
 box(pedV,40,13,12,'#4c7a48');for(const x of [-13,0,13]){box(pedV,9,10,9,'#2d2d2d',{at:[x,-11,0]});box(pedV,11,2.5,11,'#ffd43b',{at:[x,-17,0]})}
 const pedC=comp('PED_CYL','hyd',0,0,0,{cls:'oup',name:'Cilindro da plataforma extensível (PED, opcional)',code:'CIL PED',pdy:6,desc:'Empurra e recolhe a extensão do piso. Use o botão "Extensão do piso" para ver o movimento.',
   specs:[['Curso no simulador','0,91 m'],['Comando','Válvulas PED']]});
 cyl(pedC,7,150,'#7d8f9a','x',{at:[-15,0,0]});cyl(pedC,8.5,6,'#4a5a64','x',{at:[-90,0,0]});cyl(pedC,8.5,6,'#4a5a64','x',{at:[60,0,0]});
 const pedRod=gn(pedC);cyl(pedRod,3.5,165,'#e3eaee','x',{at:[-2.5,0,0]});box(pedRod,8,12,10,'#c9a227',{at:[82,3,0]});
 const pedL=comp('PED_LS','ele',0,0,0,{cls:'oup',name:'Chave limite da extensão da plataforma',code:'LS PED',pdy:6,desc:'Informa ao controlador a posição da extensão do piso. Uma falha neste circuito inibe as funções da máquina.',
-  specs:[['Códigos E-Drive','F072 e F073']]});
+  specs:[['Códigos F072 e F073','No manual de reparos, só GS-2646AV']]});
 box(pedL,14,10,9,'#2f9e44');cyl(pedL,3,4,'#d0d0d0','z',{at:[0,8,0],n:8});
 /* tesoura */
 const arms=[];
@@ -783,7 +783,7 @@ function applySpecs(){const M=MODELS[S.model];
   REG.PUMP.desc=REG.PUMP.desc0+(M.out?' No GS-3232 o óleo passa primeiro pelo distribuidor dos estabilizadores (entrada IN) e segue pela saída OUT até a porta P do distribuidor de funções.':'');
   REG.LIFT_CYL.desc=REG.LIFT_CYL.desc0;
   $('#timeNote').textContent='No manual ('+M.name+'), subir leva '+M.raise+' e descer '+M.lower+' (×1).';$('#brandN').textContent='Genie '+M.name}
-function setModel(k){Quiz.stop();GLR.model=k;GLR.invalidate();
+function setModel(k){Quiz.stop();Diag.stop();GLR.model=k;GLR.invalidate();
   S.model=k;$('#app').dataset.model=k;GEO.n=MODELS[k].n;
   if(S.sel&&REG[S.sel]&&!inModel(REG[S.sel])){REG[S.sel].node.classList.remove('sel');S.sel=null}
   if(S.fault&&FB[S.fault]&&REG[FB[S.fault][4]])REG[FB[S.fault][4]].node.classList.remove('flt');
@@ -1012,12 +1012,18 @@ ED('C083','DCON ECM SETUP INVALID','Parâmetro não modificado com sucesso pelo 
 const EDRIVE_PART_MAP={'Y8':'H001 H002 H003','Y7':'H009 H078','Y6':'H013 H014 H015','Y5':'H019 H020 H021','Y3':'H027 H081','Y4':'H030 H080','Y1':'H033 H079','BRK_MAN':'H043 H045 P039 P040 P053','Y40':'H049 H050 H051','Y39':'H052 H053 H054','Y35':'H057 H074','Y33':'H060 H075','Y36':'H063 H076','Y34':'H066 H077','U6':'H067 H069 H070 H072 P028 P029 P030 P054 C055 C056 C058 C059 C061 C063 C064 C079 C080 C081 C083 F081','RELIEF':'H102 H103 H104','PED_VALVE':'H106 H107 H108 H109 H110 H111 H114 H115','PED_LS':'F072 F073','BRK_R':'F086 P070 P072','BRK_L':'F088 P071 P073','DRV_L':'F083 F085 F087 P056 P057 P060','DRV_R':'F082 F084 P026 P059','M5':'P023 P025','B5':'P037','H5':'P004 P005 P006 P007 P009','CB2':'P001 P003','U5':'P061 C001 C004 C005 C006 C007 C009 C010 C023 C025 C028','U3':'P013 P015 P018 P019 C021 C053 U014 U015 U016 U017 U018 U019 U020 U021 U022 U023 U037 U038 U039 U040 U042 U043 U045 U046','JC1':'U033 U034 U035','GRD_BOX':'U001 U002 U003 U004 U005 U006 U007 U041','KS1':'U036','S8':'F012 F013 F014 F015 F129','S7':'F007','LS6':'F003','LS5A':'F001 C082','LS7':'F005','LIFT_CYL':'F008 F009 F010 F011 F034 F035 F036','PT1':'F016 F017','PT2':'F018 F019','PT3':'F022 F023','PT4':'F020 F021','U42':'C029'};
 EDRIVE.forEach(f=>{for(const [part,codes] of Object.entries(EDRIVE_PART_MAP)) if(codes.split(' ').includes(f[0])) f[4]=part;});
 EDRIVE.forEach(f=>FB[f[0]]=f);
+/* coluna "modelo" do manual de reparos 1272217PBGT: nem todo código vale para todo modelo */
+const SO_3232='H049 H050 H051 H052 H053 H054 H057 H060 H063 H066 H074 H075 H076 H077 F001 F012 F013 F014 F015 F016 F017 F018 F019 F020 F021 F022 F023 U023 U043 C029'.split(' ');
+/* GS-1330m, GS-4047 e GS-2646AV, que não estão no simulador */
+const OUTROS='H043 H045 H102 H103 H104 H106 H107 H108 H109 H110 H111 H114 H115 P023 P025 P026 P028 P029 P030 P037 P039 P040 F072 F073'.split(' ');
+const edrive=()=>EDRIVE.filter(f=>!OUTROS.includes(f[0])&&(S.model==='3232'?f[0]!=='U040':!SO_3232.includes(f[0])));
 function buildFaults(){
   const base=FAULTS.filter(f=>!(S.model==='3232'&&f[0]==='54'));
-  const item=f=>`<div class="fl-item" role="listitem" data-c="${f[0]}"><button class="fl-h" aria-pressed="false" aria-expanded="false" aria-controls="fd-${f[0]}"><span class="cd">${f[0]}</span><span>${f[1]}</span></button><div class="dt" id="fd-${f[0]}" role="region" aria-label="Detalhes do código ${f[0]}"><b>Causa provável:</b> ${f[2]}<br><b>Solução:</b> ${f[3]}<br>${f[4]?`<button class="chip" data-go="${f[4]}" style="margin-top:8px">Ver peça: ${REG[f[4]].code}</button>`:''}</div></div>`;
-  $('#faults').innerHTML=base.map(item).join('')+(S.model==='3232'?`<h4>Estabilizadores: padrões do teclado</h4><p class="note">Nestes casos o código aparece como lâmpadas piscando no teclado (U36). Ligue a chave em Plataforma para ver.</p>`+FOUT.map(item).join(''):'')+(EDRIVE_MODEL.includes(S.model)?`<h4>E-Drive: códigos do manual</h4><p class="note">Códigos padrão do controlador E-Drive. Toque num código para destacar a peça no modelo 3D.</p>`+EDRIVE.map(item).join(''):'');
+  const item=f=>`<div class="fl-item" role="listitem" data-c="${f[0]}"><button class="fl-h" aria-pressed="false" aria-expanded="false" aria-controls="fd-${f[0]}"><span class="cd">${f[0]}</span><span>${f[1]}</span></button><div class="dt" id="fd-${f[0]}" role="region" aria-label="Detalhes do código ${f[0]}"><b>Causa provável:</b> ${f[2]}<br><b>Solução:</b> ${f[3]}<br>${f[4]?`<button class="chip" data-go="${f[4]}" style="margin-top:8px">Ver peça: ${REG[f[4]].code}</button>`:''}${Diag.extra(f[0])}</div></div>`;
+  $('#faults').innerHTML=base.map(item).join('')+(S.model==='3232'?`<h4>Estabilizadores: padrões do teclado</h4><p class="note">Nestes casos o código aparece como lâmpadas piscando no teclado (U36). Ligue a chave em Plataforma para ver.</p>`+FOUT.map(item).join(''):'')+(EDRIVE_MODEL.includes(S.model)?`<h4>E-Drive: códigos do manual</h4><p class="note">Códigos padrão do controlador E-Drive. Toque num código para destacar a peça no modelo 3D.</p>`+edrive().map(item).join(''):'');
   $$('.fl-item > .fl-h').forEach(b=>b.onclick=()=>setFault(b.parentNode.dataset.c));
-  $$('.fl-item [data-go]').forEach(b=>b.onclick=()=>select(b.dataset.go,true))}
+  $$('.fl-item [data-go]').forEach(b=>b.onclick=()=>select(b.dataset.go,true));
+  $$('.fl-item [data-diag]').forEach(b=>b.onclick=()=>Diag.start(b.dataset.diag))}
 
 
 /* ===== 09 · INFO · seleção, painel da peça, lista e falhas ===== */
@@ -1070,6 +1076,7 @@ $('#srch').oninput=e=>buildList(e.target.value);
 $('#clrFault').onclick=()=>setFault(null);
 function setFault(c){
   if(c)Quiz.stop();
+  Diag.stop();
   const partOf=k=>(FB[k]&&FB[k][4]&&REG[FB[k][4]])||null;
   const prev=partOf(S.fault);if(prev)prev.node.classList.remove('flt');
   S.fault=(c===S.fault)?null:c;S.tilt=S.fault==='LL';
@@ -1442,7 +1449,7 @@ const Quiz=(()=>{
   /* peças que ficam no mesmo conjunto: qualquer uma das duas vale */
   const SAME={U5:['GRD_BOX'],GRD_BOX:['U5'],LIFT_CYL:['UP_CYL']};
   let on=false,q=null,done=false,tries=0,msg='',hint=false,hits=0,total=0,last=null;
-  const pool=()=>(EDRIVE_MODEL.includes(S.model)?EDRIVE:FAULTS).filter(f=>f[4]&&REG[f[4]]&&inModel(REG[f[4]]));
+  const pool=()=>(EDRIVE_MODEL.includes(S.model)?edrive():FAULTS).filter(f=>f[4]&&REG[f[4]]&&inModel(REG[f[4]]));
   const unmark=()=>{if(S.sel&&REG[S.sel]){REG[S.sel].node.classList.remove('sel');(REG[S.sel].lines||[]).forEach(l=>LN[l]&&LN[l].g.classList.remove('hl'))}S.sel=null;renderInfo()};
   /* sorteia primeiro a peça e depois o código, para as peças com muitos códigos não dominarem */
   function draw(){
@@ -1464,12 +1471,73 @@ const Quiz=(()=>{
     else{tries++;const tl={hyd:'hidráulico',ele:'elétrico',mec:'estrutural'}[REG[q[4]].layer];
       msg=`<span class="no">Não é ${REG[id].code}.</span> ${tries>=2?`A peça é do grupo ${tl}.`:'Tente de novo.'}`;show()}
     A11y.say(card.querySelector('.qm').textContent)}
-  function start(){if(!pool().length)return;setFault(null);setLayer('all');on=true;hits=total=0;last=null;card.hidden=false;btn.hidden=true;draw()}
+  function start(){if(!pool().length)return;Diag.stop();setFault(null);setLayer('all');on=true;hits=total=0;last=null;card.hidden=false;btn.hidden=true;draw()}
   function stop(){if(!on)return;on=false;q=null;card.hidden=true;btn.hidden=false;unmark()}
   btn.onclick=start;
   card.onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const a=b.dataset.q;
     if(a==='stop')stop();else if(a==='next')draw();else if(a==='hint'){hint=true;show()}else if(a==='give'){msg='';reveal()}else if(a==='part')select(q[4],true)};
   return{stop,answer,get on(){return on},get waiting(){return on&&!done},get code(){return on&&q?q[0]:null}}})();
+
+/* ===== 14c · DIAGNÓSTICO passo a passo dos códigos H e P (manual 1272217PBGT, págs. 177 a 179) ===== */
+const Diag=(()=>{
+  /* pino do GCON e fio: Mapa E/S do GCON */
+  const PINO={};
+  [['J2-01','18 OR','H001 H002 H003'],['J2-02','18 OR/BK','H009 H078'],['J2-06','18 WH','H013 H014 H015'],['J2-10','18 WH/BK','H019 H020 H021'],
+   ['J2-04','18 BL','H027 H081'],['J2-03','18 BL/BK','H030 H080'],['J2-05','18 RD/WH','H033 H079'],['J4-11','18 GR','H049 H050 H051'],['J4-12','18 GR/BK','H052 H053 H054'],
+   ['J4-07','18 RD/WH','H057 H074 '],['J4-09','18 BL/WH','H060 H075'],['J4-08','18 OR/WH','H063 H076'],['J4-10','18 GR/WH','H066 H077'],
+   ['J2-08','18 GR/WH','H067 H069'],['J2-11','18 GR','H070 H072'],['J3-03','14 RD','P001 P003'],['J3-04','18 WH','P004 P005 P006'],['J3-02','18 BL','P007 P009'],
+   ['J1-03','18 WH','P013 P015'],['J1-02','18 RD','P018 P019'],['J3-07','18 OR','F003'],['J3-05','18 OR/RD','F005'],['J3-08','18 RD/BK','F007'],
+   ['J3-09','18 BL/WH','F008 F009'],['J3-10','18 OR/WH','F010 F011'],['J4-01','18 WH','F016 F017'],['J4-02','18 OR','F018 F019'],['J4-03','18 BL','F020 F021'],['J4-04','18 GR','F022 F023']
+  ].forEach(([pin,fio,cs])=>cs.trim().split(' ').forEach(c=>PINO[c]=[pin,fio]));
+  /* resistência típica do dispositivo (etapa 1) */
+  const RES={};
+  [['25 Ω','válvula solenoide de subida','H001 H002 H003'],['6,25 Ω','válvula solenoide de descida','H009 H078'],['27,2 Ω','válvula solenoide de acionamento','H013 H014 H015 H019 H020 H021'],
+   ['19 Ω','válvula solenoide de direção','H027 H030 H080 H081'],['5,7 kΩ','controlador do motor, habilitar','H067 H069'],['5,7 kΩ','controlador do motor, acelerador (no manual, "carburador")','H070 H072'],
+   ['1,0 Ω','buzina','P004 P005 P006'],['acima de 1 MΩ','alarme do GCON','P007 P009']
+  ].forEach(([v,n,cs])=>cs.split(' ').forEach(c=>RES[c]=[v,n]));
+  /* o manual só dá o procedimento para H e P; os P acima de P040 não constam nele */
+  const tem=c=>/^H/.test(c)||(/^P/.test(c)&&+c.slice(1)<=40);
+  const semPeca=c=>/^P0(01|03|13|15|18|19)$/.test(c);   /* falhas de alimentação: não há um dispositivo único para medir */
+  function passos(c){
+    const [pin,fio]=PINO[c]||[],r=RES[c],lcd=FB[c][1],L=[];
+    const alvo=pin?`o pino ${pin} do GCON (fio ${fio})`:'o pino do circuito (consulte o Mapa E/S do GCON)';
+    if(!semPeca(c))L.push({t:'Verifique o dispositivo',ruim:'Substitua o dispositivo com falha.',
+      li:['Desconecte o conector do dispositivo com falha.','Meça com o multímetro a resistência entre os dois terminais do dispositivo.',
+        r?`Valor esperado: <b>${r[0]}</b> (${r[1]}).`:'O manual não informa a resistência típica deste dispositivo.']});
+    L.push({t:'Verifique o chicote',ruim:'Substitua ou repare o chicote.',
+      li:['Desconecte os conectores J1, J2 e J3 do ECM do GCON'+(pin&&pin[1]==='4'?' e o J4, onde está este circuito':'')+'.','Desconecte o conector do dispositivo com falha.',
+        `Continuidade entre ${alvo} e o lado do sinal do dispositivo. Esperado: <b>perto de 0 Ω</b>.`,
+        'Continuidade entre o retorno do dispositivo e o terra do sistema. Esperado: <b>perto de 0 Ω</b>.',
+        'Resistência entre retorno e sinal no plugue do chicote. Esperado: <b>1 MΩ ou mais</b>.']});
+    const neg=/BAT-/.test(lcd),pos=/BAT\+/.test(lcd),aberto=/OPEN/.test(lcd),li=['Desconecte os conectores J1, J2 e J3 do ECM do GCON.'];
+    if(neg||(!pos&&!aberto))li.push(`Curto com terra: meça entre J1-7 (terra) e ${alvo}. Esperado: <b>acima de 5 kΩ</b>.`);
+    if(pos||(!neg&&!aberto))li.push(`Curto com B+: meça entre J1-12 (alimentação) e ${alvo}. Esperado: <b>acima de 50 kΩ</b>.`);
+    if(aberto)li.push('O manual só dá medições de curto-circuito nesta etapa, não de circuito aberto.');
+    L.push({t:'Verifique o ECM do GCON',ruim:'Substitua o ECM do GCON.',li,aberto});
+    return L}
+  const card=document.createElement('div');card.className='quiz';card.hidden=true;card.setAttribute('role','region');card.setAttribute('aria-label','Diagnóstico passo a passo');
+  stage.append(card);
+  let code=null,L=[],i=0,fim='';
+  function show(){
+    const p=L[i];
+    card.innerHTML=`<div class="qh"><b>Diagnóstico ${code}</b><span>${fim?'conclusão':`etapa ${i+1} de ${L.length}`}</span><button type="button" data-d="x" aria-label="Fechar diagnóstico">✕</button></div>
+      ${fim?`<p class="qm">${fim}</p>`:`<p><b>${p.t}</b></p><ol>${p.li.map(x=>`<li>${x}</li>`).join('')}</ol>`}
+      <div class="qb">${fim?'<button type="button" data-d="again">Recomeçar</button>':`<button type="button" data-d="ok">${p.aberto?'Sem defeito aparente':'Dentro do esperado'}</button><button type="button" data-d="bad">${p.aberto?'Defeito no ECM':'Fora do esperado'}</button>`}${i&&!fim?'<button type="button" data-d="back">Voltar</button>':''}</div>`;
+    card.scrollTop=0}
+  function start(c){if(!tem(c))return;Quiz.stop();if(S.fault!==c)setFault(c);code=c;L=passos(c);i=0;fim='';card.hidden=false;stage.classList.add('diagon');show();
+    stage.scrollIntoView({block:'nearest',behavior:'smooth'})}
+  function stop(){code=null;card.hidden=true;stage.classList.remove('diagon')}
+  card.onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const a=b.dataset.d;
+    if(a==='x')return stop();
+    if(a==='again'){i=0;fim=''}else if(a==='back')i--;else if(a==='bad')fim=`<span class="no">Encontrado:</span> ${L[i].ruim}`;
+    else if(i<L.length-1)i++;else fim='As etapas não mostraram defeito. O manual não indica outra etapa: revise conexões e conectores e, se o código continuar, fale com o suporte da Genie.';
+    show();A11y.say(card.textContent)};
+  function extra(c){
+    if(!/^[HPUFC]\d{3}$/.test(c))return'';
+    if(tem(c))return`<button class="chip" data-diag="${c}" style="margin-top:8px">Diagnóstico passo a passo</button>`;
+    const pin=PINO[c];
+    return`<br><small>O manual não traz passo a passo para este código.${pin?` Pino do GCON: ${pin[0]}, fio ${pin[1]}.`:''}</small>`}
+  return{start,stop,extra}})();
 
 /* ===== 15 · LOOP DE ANIMAÇÃO ===== */
 let t0=performance.now(),frame=0;

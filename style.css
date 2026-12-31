@@ -300,3 +300,5 @@ body.touch .quizbtn,body.touch .quiz{top:64px}
 body.touch .quiz{max-height:calc(100% - 150px)}
 body.touch .quizbtn{top:auto;bottom:12px}
 body.touch .stage.op .quizbtn{display:none}
+.quiz ol{margin:6px 0 8px;padding-left:18px}.quiz li{margin:4px 0}
+.stage.diagon .quizbtn{display:none}
