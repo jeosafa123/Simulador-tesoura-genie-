@@ -284,3 +284,19 @@ body.touch .stage:not(.op) .opad{display:none}
 #pins .pin.psel{background:var(--acc);color:var(--acc-ink)}
 .nopins #pins{display:none}
 .glfail{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mut);font-size:14px}
+
+/* modo treino */
+.quizbtn{position:absolute;left:12px;top:12px;z-index:4;border:1px solid var(--acc);background:rgba(10,16,20,.9);color:var(--fg);border-radius:8px;padding:8px 14px;min-height:40px;font-weight:600}
+.quiz{position:absolute;left:12px;top:12px;z-index:4;width:min(320px,calc(100% - 128px));max-height:calc(100% - 120px);overflow:auto;background:rgba(10,16,20,.93);border:1px solid var(--acc);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.4;cursor:default;touch-action:pan-y}
+.quiz p{margin:6px 0}
+.quiz .qh{display:flex;align-items:center;gap:8px}.quiz .qh span{flex:1;color:var(--mut);font-size:11px}
+.quiz .qc{font:600 26px/1.2 var(--f-m);color:#ff7a7a;letter-spacing:.06em;margin-top:4px}
+.quiz .lcd{font:500 11px var(--f-m);color:#59ff8a;background:#050a06;border:1px solid #1f3a26;border-radius:5px;padding:5px 8px;margin-top:4px}
+.quiz .qs,.quiz .qm:empty{color:var(--mut)}.quiz .qm:empty{display:none}
+.quiz .ok{color:#4ade80;font-weight:700}.quiz .no{color:#ff7a7a;font-weight:700}
+.quiz .qb{display:flex;gap:8px;flex-wrap:wrap}
+.quiz button{border:1px solid var(--line);background:var(--panel2);color:var(--fg);border-radius:7px;padding:6px 10px;min-height:34px}
+body.touch .quizbtn,body.touch .quiz{top:64px}
+body.touch .quiz{max-height:calc(100% - 150px)}
+body.touch .quizbtn{top:auto;bottom:12px}
+body.touch .stage.op .quizbtn{display:none}
