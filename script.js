@@ -422,7 +422,7 @@ const autoTy=()=>(typeof platTop==='function'?platTop():300)*.46+60;
 let ptrs=new Map(), moved=0, pinch=0, lastT=0, tap=null;
 const vel={x:0,y:0};
 const CAMK=['rx','ry','zoom','tx','ty','tz','panx','pany'];
-const UI_HIT='.tools,.diag,.tmode,.opad';
+const UI_HIT='.tools,.diag,.tmode,.opad,.quiz,.quizbtn';
 const camGesture=e=>Touch.cam()||e.pointerType!=='touch';
 const pickAt=(x,y)=>{const t=document.elementFromPoint(x,y);const n=t&&t.closest('#pins [data-id]');if(n){select(n.dataset.id,true);return}const id=GLR.pick(x,y);if(id)select(id,true)};
 stage.addEventListener('pointerdown',e=>{
@@ -445,7 +445,7 @@ stage.addEventListener('pointerup',e=>{
   const was=moved<5&&ptrs.size===1;if(e.timeStamp-lastT>80)vel.x=vel.y=0;endP(e);if(was){vel.x=vel.y=0;pickAt(e.clientX,e.clientY)}});
 stage.addEventListener('pointercancel',e=>{tap=null;vel.x=vel.y=0;endP(e)});
 stage.addEventListener('contextmenu',e=>e.preventDefault());
-stage.addEventListener('wheel',e=>{e.preventDefault();tgt.zoom=clamp(tgt.zoom*Math.exp(-e.deltaY*.0012),.2,4)},{passive:false});
+stage.addEventListener('wheel',e=>{if(e.target.closest('.quiz'))return;e.preventDefault();tgt.zoom=clamp(tgt.zoom*Math.exp(-e.deltaY*.0012),.2,4)},{passive:false});
 /* câmera pelo teclado (palco com foco): Shift+setas gira, + e − aproximam, 0 recentraliza */
 stage.addEventListener('keydown',e=>{
   if(e.shiftKey&&e.key.startsWith('Arrow')){e.preventDefault();tgt.ry+=(e.key==='ArrowRight'?8:e.key==='ArrowLeft'?-8:0);tgt.rx=clamp(tgt.rx+(e.key==='ArrowUp'?6:e.key==='ArrowDown'?-6:0),-90,0)}
@@ -783,7 +783,7 @@ function applySpecs(){const M=MODELS[S.model];
   REG.PUMP.desc=REG.PUMP.desc0+(M.out?' No GS-3232 o óleo passa primeiro pelo distribuidor dos estabilizadores (entrada IN) e segue pela saída OUT até a porta P do distribuidor de funções.':'');
   REG.LIFT_CYL.desc=REG.LIFT_CYL.desc0;
   $('#timeNote').textContent='No manual ('+M.name+'), subir leva '+M.raise+' e descer '+M.lower+' (×1).';$('#brandN').textContent='Genie '+M.name}
-function setModel(k){GLR.model=k;GLR.invalidate();
+function setModel(k){Quiz.stop();GLR.model=k;GLR.invalidate();
   S.model=k;$('#app').dataset.model=k;GEO.n=MODELS[k].n;
   if(S.sel&&REG[S.sel]&&!inModel(REG[S.sel])){REG[S.sel].node.classList.remove('sel');S.sel=null}
   if(S.fault&&FB[S.fault]&&REG[FB[S.fault][4]])REG[FB[S.fault][4]].node.classList.remove('flt');
@@ -1023,6 +1023,7 @@ function buildFaults(){
 /* ===== 09 · INFO · seleção, painel da peça, lista e falhas ===== */
 function select(id,focus){
   if(!REG[id])return;
+  if(Quiz.waiting){Quiz.answer(id);return}
   if(S.sel&&REG[S.sel]){REG[S.sel].node.classList.remove('sel');(REG[S.sel].lines||[]).forEach(l=>LN[l]&&LN[l].g.classList.remove('hl'))}
   S.sel=id;const r=REG[id];r.node.classList.add('sel');r.lines.forEach(l=>LN[l]&&LN[l].g.classList.add('hl'));
   if(focus)focusOn(r.pos,Math.max(tgt.zoom,2.2*bz()));
@@ -1068,6 +1069,7 @@ $('#srch').oninput=e=>buildList(e.target.value);
 /* falhas */
 $('#clrFault').onclick=()=>setFault(null);
 function setFault(c){
+  if(c)Quiz.stop();
   const partOf=k=>(FB[k]&&FB[k][4]&&REG[FB[k][4]])||null;
   const prev=partOf(S.fault);if(prev)prev.node.classList.remove('flt');
   S.fault=(c===S.fault)?null:c;S.tilt=S.fault==='LL';
@@ -1355,8 +1357,8 @@ function render(){
   setTx($c('#hUp'),(S.u*100).toFixed(0));setW($c('#hUpB'),(S.u*100).toFixed(1)+'%');
   setTx($c('#hP'),S.P.toFixed(0));setW($c('#hPB'),Math.min(100,S.P/255*100).toFixed(1)+'%');
   setTx($c('#hV'),S.V.toFixed(1));setTx($c('#hSp'),Math.abs(S.v).toFixed(1));
-  const dg=$('#diag'),f=S.fault,fx=f&&FB[f]&&FB[f][6];dg.classList.toggle('err',!!f&&!fx&&pw);
-  setTx($c('#diagTx'),!pw?'--':(f&&!fx)?f:'OK');
+  const dg=$('#diag'),f=S.fault,fx=f&&FB[f]&&FB[f][6];dg.classList.toggle('err',(!!f&&!fx&&pw)||!!Quiz.code);
+  setTx($c('#diagTx'),Quiz.code||(!pw?'--':(f&&!fx)?f:'OK'));
   /* lâmpadas */
   const lamps=[['Energia',pw,''],['Bomba',S.pump,'o'],['Alarme',!!o.H5,'r'],['Torque alto',S.torque&&pw,'y'],['Freio solto',!!dir,'o'],['Plataforma elevada',S.u>.03,''],['Desnivelado',S.tilt,'r']].concat(S.model==='3232'?[['Estabilizadores',S.oext>.02,'y'],['Nivelada',S.lev>=1,'y'],['Elevação habilitada',outrOK()&&pw,'']]:[]);
   const lh=lamps.map(l=>`<span class="lamp ${l[1]?'on '+l[2]:''}" role="listitem" aria-label="${l[0]}: ${l[1]?'ativo':'inativo'}">${l[0]}</span>`).join('');
@@ -1394,6 +1396,43 @@ function updateSys(){
   else if(o.Y40||o.Y39){h=`A bomba entrega óleo ao distribuidor dos estabilizadores (IN). A válvula BA (${o.Y40?'Y40 estende':'Y39 retrai'}) envia o óleo aos quatro cilindros, cujas válvulas CA a CD estão abertas. BB limita a 241 bar. O restante sai por OUT.`;e=`O ECM dos estabilizadores U42 energiza ${o.Y40?'Y40 (pino C4)':'Y39 (pino C3)'} e Y33 a Y36, e liga o controlador do motor.`}
   else if(o.Y3||o.Y4){h=`Óleo passa pelo regulador AH (2,8 L/min, 103 bar), pelo disco AD e pela válvula AC (${o.Y3?'Y3 direita':'Y4 esquerda'}) até o cilindro de direção.`;e=`ECM pino ${o.Y3?'C7':'B7'} energiza ${o.Y3?'Y3':'Y4'}. O U6 liga o motor M5.`}
   setTx($c('#hydTxt'),h);setTx($c('#eleTxt'),e)}
+
+/* ===== 14b · TREINO · o aluno recebe um código e toca na peça suspeita ===== */
+const Quiz=(()=>{
+  const btn=document.createElement('button');btn.type='button';btn.className='quizbtn';btn.textContent='Modo treino';
+  const card=document.createElement('div');card.className='quiz';card.hidden=true;card.setAttribute('role','region');card.setAttribute('aria-label','Modo treino');
+  stage.append(btn,card);
+  /* peças que ficam no mesmo conjunto: qualquer uma das duas vale */
+  const SAME={U5:['GRD_BOX'],GRD_BOX:['U5'],LIFT_CYL:['UP_CYL']};
+  let on=false,q=null,done=false,tries=0,msg='',hint=false,hits=0,total=0,last=null;
+  const pool=()=>(EDRIVE_MODEL.includes(S.model)?EDRIVE:FAULTS).filter(f=>f[4]&&REG[f[4]]&&inModel(REG[f[4]]));
+  const unmark=()=>{if(S.sel&&REG[S.sel]){REG[S.sel].node.classList.remove('sel');(REG[S.sel].lines||[]).forEach(l=>LN[l]&&LN[l].g.classList.remove('hl'))}S.sel=null;renderInfo()};
+  /* sorteia primeiro a peça e depois o código, para as peças com muitos códigos não dominarem */
+  function draw(){
+    const L=pool(),parts=[...new Set(L.map(f=>f[4]))].filter(k=>k!==last),part=parts[Math.random()*parts.length|0],C=L.filter(f=>f[4]===part);
+    q=C[Math.random()*C.length|0];last=part;done=false;tries=0;msg='';hint=false;unmark();view('iso');show()}
+  function show(){
+    const m=q[1].match(/^\[(.*?)\] (.*)$/),lcd=m?m[1]:'',desc=m?m[2]:q[1],r=REG[q[4]];
+    card.innerHTML=`<div class="qh"><b>Treino</b><span>${hits} de ${total} na primeira tentativa</span><button type="button" data-q="stop" aria-label="Sair do treino">✕</button></div>
+      <div class="qc">${q[0]}</div>${lcd?`<div class="lcd">${lcd}</div>`:''}
+      ${done||hint||!lcd?`<p>${desc}</p>`:''}
+      ${done?`<p><b>Peça:</b> ${r.code} · ${r.name}</p><p><b>Causa provável:</b> ${q[2]}</p><p>${q[3]}</p>`:'<p class="qs">Toque na peça suspeita no modelo 3D ou num rótulo.</p>'}
+      <p class="qm" role="status">${msg}</p>
+      <div class="qb">${done?'<button type="button" data-q="next">Próximo código</button><button type="button" data-q="part">Ver peça</button>'
+        :`${lcd&&!hint?'<button type="button" data-q="hint">Dica</button>':''}<button type="button" data-q="give">Mostrar resposta</button>`}</div>`}
+  function reveal(){done=true;total++;select(q[4],true);show()}
+  function answer(id){
+    if(!REG[id])return;
+    if(id===q[4]||(SAME[q[4]]||[]).includes(id)){if(!tries)hits++;msg=`<span class="ok">Certo!</span>${tries?` Acertou na ${tries+1}ª tentativa.`:''}`;reveal()}
+    else{tries++;const tl={hyd:'hidráulico',ele:'elétrico',mec:'estrutural'}[REG[q[4]].layer];
+      msg=`<span class="no">Não é ${REG[id].code}.</span> ${tries>=2?`A peça é do grupo ${tl}.`:'Tente de novo.'}`;show()}
+    A11y.say(card.querySelector('.qm').textContent)}
+  function start(){if(!pool().length)return;setFault(null);setLayer('all');on=true;hits=total=0;last=null;card.hidden=false;btn.hidden=true;draw()}
+  function stop(){if(!on)return;on=false;q=null;card.hidden=true;btn.hidden=false;unmark()}
+  btn.onclick=start;
+  card.onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const a=b.dataset.q;
+    if(a==='stop')stop();else if(a==='next')draw();else if(a==='hint'){hint=true;show()}else if(a==='give'){msg='';reveal()}else if(a==='part')select(q[4],true)};
+  return{stop,answer,get on(){return on},get waiting(){return on&&!done},get code(){return on&&q?q[0]:null}}})();
 
 /* ===== 15 · LOOP DE ANIMAÇÃO ===== */
 let t0=performance.now(),frame=0;
