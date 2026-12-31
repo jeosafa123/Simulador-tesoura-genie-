@@ -1271,6 +1271,40 @@ function restorePrefs(sv){
 /* ===== 11 · LOGIC · lógica do ECM (hidráulica/elétrica) e passo da simulação ===== */
 function powered(){return S.key!=='off'&&!S.estop&&S.qd1}
 function outrOK(){return S.oext>=1&&S.lev>=1&&!S.eos}
+/* efeito dos códigos E-Drive na máquina, lido do texto "Modo de falha" de cada código.
+   Modos sem função correspondente no simulador (buzina, alarme, menu do display etc.) não bloqueiam nada. */
+const DRIVE=['fwd','rev','left','right'],OUTR=['ext','ret'],ALL=['up','down',...DRIVE,...OUTR];
+function faultFx(){
+  const code=Quiz.code||S.fault,f=code&&/^[HPUFC]\d{3}$/.test(code)&&FB[code];
+  const fx={code,mode:'',off:new Set(),slow:false};
+  if(!f)return fx;
+  const m=fx.mode=f[3].replace(/^Modo de falha: /,'').replace(/\. Verifique as causas.*$/,''),up=S.u>.03;
+  const has=t=>m.includes(t),block=(...a)=>a.forEach(k=>fx.off.add(k)),allBut=(...a)=>block(...ALL.filter(k=>!a.includes(k)));
+  const ground=S.key==='ground',plat=S.key==='platform';
+  if(m==='todas as funções inibidas')allBut();
+  else if(has('com a plataforma acima do fim de curso'))allBut(...(up?['down']:[]));
+  else if(has('enquanto elevada')){if(up)allBut('down')}
+  else if(m==='todas as funções inibidas, exceto descida da plataforma')allBut('down');
+  else if(has('exceto descida e subida'))allBut('up','down');
+  else if(has('funções do GCON inibidas')){if(ground)allBut(...(has('exceto descida')?['down']:has('exceto subida')?['up']:[]))}
+  else if(has('exceto subida e descida'))allBut('up','down');
+  else if(has('tração e direção do PCON')){if(plat)block(...DRIVE)}
+  else if(has('subida e descida do PCON')){if(plat)block('up','down')}
+  else if(has('subida do PCON')){if(plat)block('up')}
+  else if(has('descida do PCON')){if(plat)block('down')}
+  else if(has('tração e direção'))block(...DRIVE);
+  else if(has('funções de tração inibidas'))block('fwd','rev');
+  else if(has('subida da plataforma inibida'))block('up');
+  else if(has('descida da plataforma inibida'))block('down');
+  else if(has('tração à frente'))block('fwd');
+  else if(has('tração à ré'))block('rev');
+  else if(has('direção à esquerda'))block('left');
+  else if(has('direção à direita'))block('right');
+  else if(has('extensão do estabilizador')||has('se a extensão estiver ativada'))block('ext');
+  else if(has('retração do estabilizador'))block('ret');
+  else if(has('estabilizador'))block(...OUTR);   /* no simulador as quatro sapatas se movem juntas */
+  else if(has('desempenho reduzido')||has('velocidade baixa de tração')||m==='bobina desabilitada; a máquina opera em velocidade baixa')fx.slow=true;
+  return fx}
 function ecm(){
   const o={Y8:0,Y7:0,Y9:0,Y6:0,Y5:0,Y3:0,Y4:0,Y1:0,H5:0,FB:0,pump:0,Y39:0,Y40:0,Y33:0,Y34:0,Y35:0,Y36:0},h=S.held,w={up:0,down:0,fwd:0,rev:0,left:0,right:0};
   if(powered()){
@@ -1279,10 +1313,12 @@ function ecm(){
     const f=S.fault;
     if(f==='54'||S.u>=1)w.up=0;if(f==='55'||S.u<=0)w.down=0;if(f==='52')w.fwd=0;if(f==='53')w.rev=0;if(f==='56'||f==='43')w.right=0;if(f==='57'||f==='42')w.left=0;
     if(S.tilt){w.up=0;w.fwd=0;w.rev=0}
+    const off=faultFx().off;for(const k of ['up','down',...DRIVE])if(off.has(k))w[k]=0;
     let od={ext:0,ret:0};
     if(S.model==='3232'){
       od.ext=(h.oen&&h.oex&&!h.ore&&f!=='CW'&&!(S.oext>=1&&(S.lev>=1||S.eos)))?1:0;
       od.ret=(h.oen&&h.ore&&!h.oex&&f!=='CCW'&&S.u<=.03&&(S.oext>0||S.lev>0))?1:0;
+      if(off.has('ext'))od.ext=0;if(off.has('ret'))od.ret=0;
       if(S.oext>.02||od.ext||od.ret){w.fwd=w.rev=w.left=w.right=0}
       if(!outrOK())w.up=0}
     o.Y8=w.up;o.Y7=o.Y9=w.down;o.Y6=w.fwd;o.Y5=w.rev;o.Y3=w.right;o.Y4=w.left;
@@ -1303,7 +1339,7 @@ function step(dt){
     if(o.Y40){if(S.oext<1)S.oext=Math.min(1,S.oext+dt*S.speedx/10);else if(S.lev<1&&!S.eos){S.lev=Math.min(1,S.lev+dt*S.speedx/6);if((Math.abs(S.roll)>5||Math.abs(S.pitch)>3)&&S.lev>=.6){S.lev=.6;S.eos=true}}}
     if(o.Y39){S.eos=false;if(S.lev>0)S.lev=Math.max(0,S.lev-dt*S.speedx/4);else S.oext=Math.max(0,S.oext-dt*S.speedx/10)}}
   const raised=S.u>.03;
-  let vmax=raised?.8:(S.torque?1.8:3.5);
+  let vmax=raised?.8:(S.torque?1.8:3.5);if(faultFx().slow)vmax=Math.min(vmax,.8);
   const dir=o.Y6?1:o.Y5?-1:0;const vt=dir*vmax;S.v=lerp(S.v,vt,clamp(dt*3,0,1));
   if(w.right)S.steer=clamp(S.steer+dt*28,-28,28);if(w.left)S.steer=clamp(S.steer-dt*28,-28,28);
   const vps=S.v/3.6*150; /* px/s */
@@ -1365,7 +1401,8 @@ function render(){
   if(lh!==lampsH){lampsH=lh;$c('#lamps').innerHTML=lh}
   const padT=!pw?'Gire a chave e libere a emergência para operar.':S.key==='ground'?'Solo: ▲ ▼ sobem e descem pela chave TS66.':S.mode==='lift'?'Elevação: ▲ sobe, ▼ desce. ◀ ▶ esterçam.':'Movimento: ▲ avança, ▼ ré. ◀ ▶ esterçam.';
   const oCapT=`Estabilizadores ${Math.round(S.oext*100)}% · nivelamento ${Math.round(S.lev*100)}%`+(S.eos?' · FIM DE CURSO: declive acima do limite do manual':'')+(outrOK()?' · elevação habilitada':'')+(S.oext>.02?' · movimento e direção desativados':'');
-  setTx($c('#padCap'),padT);setTx($c('#oCap'),oCapT);
+  const ffx=Quiz.code?null:faultFx();
+  setTx($c('#padCap'),ffx&&(ffx.off.size||ffx.slow)?`Falha ${ffx.code}: ${ffx.mode}.`:padT);setTx($c('#oCap'),oCapT);
   const uv=(S.u*100).toFixed(1),ur=$c('#uRange');if(ur._v!==uv){ur._v=uv;ur.value=uv;ur.setAttribute('aria-valuetext',Math.round(S.u*100)+' por cento')}
 }
 function renderOut(){
